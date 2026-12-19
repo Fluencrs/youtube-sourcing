@@ -17,7 +17,7 @@ from collections import Counter
 from datetime import date
 
 import phase1
-from engine import emails, filters, seeds, store
+from engine import emails, filters, seeds, settings, store
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
@@ -25,12 +25,14 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--brand", required=True)
+    ap.add_argument("--motion", default=settings.DEFAULT_MOTION, help="trusted (default), or another motion in motions/")
+    ap.add_argument("--owner", default=os.environ.get("RUN_OWNER", ""), help="who runs it; recorded on every result")
     ap.add_argument("--date", default=str(date.today()))
     a = ap.parse_args()
-    cfg = filters.Cfg(os.path.join(ROOT, "config", "%s.yml" % a.brand))
+    cfg = filters.load(ROOT, a.brand, a.motion)
     cfg.seed_ids = seeds.ids(a.brand)
     cfg.seed_profiles = seeds.profiles_for(a.brand)
-    d = os.path.join(ROOT, "out", a.brand, a.date)
+    d = os.path.join(ROOT, "out", settings.run_key(a.brand, a.motion), a.date)
     path, keep = os.path.join(d, "results.json"), os.path.join(d, "results_before_regate.json")
     if not os.path.exists(keep):
         shutil.copy(path, keep)

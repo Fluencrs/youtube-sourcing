@@ -18,7 +18,7 @@ from collections import Counter
 from datetime import date
 
 import phase1
-from engine import audience_geo, comments, filters, ledger, platform, store
+from engine import audience_geo, comments, filters, ledger, platform, settings, store, vet_rules
 from engine.providers import yt
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -92,10 +92,12 @@ def audience_geography(cfg, rec, first_rows, first_published, source):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--brand", required=True)
+    ap.add_argument("--motion", default=settings.DEFAULT_MOTION, help="trusted (default), or another motion in motions/")
+    ap.add_argument("--owner", default=os.environ.get("RUN_OWNER", ""), help="who runs it; recorded on every result")
     ap.add_argument("--date", default=str(date.today()))
     a = ap.parse_args()
-    cfg = filters.Cfg(os.path.join(ROOT, "config", "%s.yml" % a.brand))
-    path = os.path.join(ROOT, "out", a.brand, a.date, "results.json")
+    cfg = filters.load(ROOT, a.brand, a.motion)
+    path = os.path.join(ROOT, "out", settings.run_key(a.brand, a.motion), a.date, "results.json")
     data = json.load(open(path))
     ledger.start_run(cfg.get("caps") or {}, os.environ.get("RUN_TAG"))
     log("== api: %s" % yt.join_run())
@@ -130,6 +132,9 @@ def main():
             rec["flags"].append("%d of %d commenters sampled have accounts under 60 days old" % (summary["thin"], summary["profiled"]))
         if aud["out_markers"] > aud["home_markers"] + 2:
             rec["flags"].append("comments carry more out-of-market than home-market markers (%d against %d)" % (aud["out_markers"], aud["home_markers"]))
+        bait = vet_rules.bait_flag(aud["texture"])
+        if bait:
+            rec["flags"].append(bait)
         geo = audience_geography(cfg, rec, r["rows"], r.get("published"), r["source"])
         rec["audience_geo"] = geo
         if geo.get("verdict") == "misses":

@@ -259,6 +259,18 @@ def _ledger_read():
 
 
 def _ledger_add(units=0, runs=0, tag=None):
+    """Add to today's quota under an exclusive lock: two runs at the same time never lose each other's units."""
+    _os.makedirs(_os.path.dirname(_LEDGER), exist_ok=True)
+    with open(_LEDGER + ".lock", "a") as lk:
+        try:
+            import fcntl
+            fcntl.flock(lk, fcntl.LOCK_EX)
+        except ImportError:  # Windows: no file locks
+            pass
+        return _ledger_add_locked(units, runs, tag)
+
+
+def _ledger_add_locked(units, runs, tag):
     d = _ledger_read(); day = _pacific_day()
     rec = d.setdefault(day, {"units": 0, "runs": 0})
     rec["units"] += units; rec["runs"] += runs
@@ -349,6 +361,24 @@ def _iso_dur(s):
         return None
     d, h, mi, se = (int(x) if x else 0 for x in m.groups())
     return d * 86400 + h * 3600 + mi * 60 + se
+
+
+def search_recent(query, n=20):
+    """The same flat video search, newest uploads first (yt-dlp's ytsearchdate), keyless: who posted lately."""
+    _pace()
+    with _ydl({"extract_flat": True}) as y:
+        try:
+            d = y.extract_info("ytsearchdate%d:%s" % (n, query), download=False)
+        except Exception as e:  # network / parse failures never kill a run
+            return {"error": str(e)[:200], "rows": []}
+    rows = []
+    for e in d.get("entries") or []:
+        if not e or not e.get("channel_id"):
+            continue
+        rows.append({"video_id": e.get("id"), "title": e.get("title") or "", "channel_id": e.get("channel_id"),
+                     "channel": e.get("channel") or e.get("uploader") or "",
+                     "channel_url": e.get("channel_url") or "https://www.youtube.com/channel/%s" % e.get("channel_id"), "views": e.get("view_count")})
+    return {"error": None, "rows": rows}
 
 
 _k_search, _k_channel_meta, _k_shorts_ids, _k_video_detail = search, channel_meta, shorts_ids, video_detail
@@ -603,3 +633,20 @@ def channel_record(channel_id):
         except Exception:
             pass
     return _k_channel_meta(channel_id, 5)
+
+
+def channel_id_for_handle(handle):
+    """The channel id behind an @handle, read keyless from the channel page (no quota). None when unreadable.
+
+    Used for channels a creator linked to from their profile on another platform."""
+    h = (handle or "").strip().lstrip("@")
+    if not h:
+        return None
+    _pace()
+    with _ydl({"extract_flat": True, "playlistend": 1}) as y:
+        try:
+            d = y.extract_info("https://www.youtube.com/@%s/videos" % h, download=False)
+        except Exception:
+            return None
+    cid = d.get("channel_id") or ""
+    return cid if re.match(r"^UC[\w-]{22}$", cid) else None

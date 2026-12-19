@@ -12,6 +12,7 @@
       "Bash(.venv/bin/python phase3.py:*)",
       "Bash(.venv/bin/python regate.py:*)",
       "Bash(.venv/bin/python calibrate.py:*)",
+      "Bash(.venv/bin/python check_creator.py:*)",
       "Bash(.venv/bin/python stage5/:*)"
     ],
     "deny": [

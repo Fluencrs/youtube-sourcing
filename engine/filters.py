@@ -13,6 +13,10 @@ from collections import Counter
 
 import yaml
 
+from . import settings, vet_rules
+
+PLATFORM = 'youtube'
+
 
 def _rx(s):
     # YAML folded scalars join lines with spaces; strip whitespace around pipes only
@@ -25,8 +29,12 @@ def _terms_rx(terms):
 
 class Cfg:
     def __init__(self, path):
-        with open(path) as f:
-            self.raw = yaml.safe_load(f)
+        """path: resolved settings (a dict, from load()) or the path of an old config file."""
+        if isinstance(path, dict):
+            self.raw = path
+        else:
+            with open(path) as f:
+                self.raw = yaml.safe_load(f)
         c = self.raw
         self.core = _rx(c["core_rx"])
         self.domain = _rx(c["domain_rx"])  # the DOMAIN signal core_rx requires
@@ -56,6 +64,12 @@ class Cfg:
 
     def get(self, k, default=None):
         return self.raw.get(k, default)
+
+
+def load(root, brand, motion=None):
+    """The settings for this brand on this platform: its client sourcing configuration, or the old
+    config/<brand>.yml when it has no client file yet (engine/settings.py)."""
+    return Cfg(settings.load(root, brand, PLATFORM, motion))
 
 
 # An organisation speaking, not a person: used on the bio and on link-page titles.
@@ -146,13 +160,17 @@ STOP = {
     "de": "und der die das ist nicht ich mit ein eine auch hund sehr zu auf für mein".split(),
     "fr": "et le la les est pas je avec un une des pour mon chien très que du".split(),
     "en": "the and is not with you this that for my are very was have it".split(),
-    "nl": "en de het is niet ik met een ook hond zeer voor mijn".split(),
+    "nl": "en de het is niet ik met een ook hond zeer voor mijn van dat wat zijn maar heb nog wel dit deze".split(),
     "es": "y el la los es no con un una para mi perro muy que".split(),
     "pt": "e o a os é não com um uma para meu cão muito que".split(),
     "it": "e il la è non con un una per mio cane molto che".split(),
     "pl": "i w nie na się jest że to jak do mam ale czy tak dla już".split(),
     "hi": "hai nahi nhi kya bhai aur ke ka ki ko toh mere bhi kabhi hota raha".split(),  # Hindi written in Latin script
-    "sv": "och att det som är för med har inte jag på en av den till min hund också så".split(),
+    "sv": "och att det som är för med har inte jag på en av den till min hund också så i".split(),
+    # Danish and Norwegian share most small words; the forms that differ (af/av, mig/meg, hvad/hva, meget/mye, noget/noe) decide it
+    "da": "og i at det som er ikke jeg med af til også har mig dig sig hvad noget meget nu efter bliver lige rigtig hej tak vores".split(),
+    "no": "og i at det som er ikke jeg med av til også har meg deg seg hva noe mye nå etter blir veldig hei takk vår".split(),
+    "fi": "ei että mutta kun niin minä olen tämä myös vain kuin oli jos ole ovat sitä tässä".split(),
 }
 SCRIPT_RX = {"cyr": re.compile(r"[Ѐ-ӿ]"), "arab": re.compile(r"[؀-ۿ]"), "deva": re.compile(r"[ऀ-ॿ]"),
              "cjk": re.compile(r"[぀-ヿ一-鿿가-힯]"), "thai": re.compile(r"[฀-๿]")}
@@ -162,7 +180,8 @@ UK_RX = re.compile(r"£|🏴|\bmum\b|\bcolour|\bfavourite|\bbehaviour|\bcheers\b
 OUT_RX = re.compile(r"\$\d|\bmom\b|\bcolor\b|\bfavorite\b|\bbehavior\b|\by'?all\b|\bvacation\b|\bpetco\b|\bpetsmart\b|\bchewy\b|\busa\b|\bnyc\b|"
                     r"\bcanada\b|\bcanadian\b|\baustralia\b|\baussie\b|\bsydney\b|\bmelbourne\b|\btoronto\b|\btexas\b|\bflorida\b|\bcalifornia\b|\bohio\b|\bnew york\b|\bchicago\b|\bseattle\b|\blos angeles\b|"
                     r"\bspain\b|\bvalencia\b|\bmadrid\b|\bbarcelona\b|\bmarbella\b|\bsweden\b|\bg[öo]teborg\b|\bgothenburg\b|\bstockholm\b|\bindia\b|\bgermany\b|\bberlin\b|"
-                    r"\bfrance\b|\bparis\b|\bnetherlands\b|\bamsterdam\b|\bdubai\b|\bitaly\b|\bportugal\b|\blisbon\b|living abroad", re.I)
+                    r"\bfrance\b|\bparis\b|\bnetherlands\b|\bamsterdam\b|\bdubai\b|\bitaly\b|\bportugal\b|\blisbon\b|living abroad|"
+                    + vet_rules.EXTRA_OUT, re.I)
 
 
 def detect_lang(text):
@@ -196,17 +215,23 @@ def markers(cfg, text):
             len(cfg.out_rx.findall(bare)) + sum(1 for f in flags if f not in cfg.home_flags))
 
 
-def geo_signal(cfg, texts, bio=""):
+def geo_signal(cfg, texts, bio="", name=""):
     """Market fit from text the creator wrote. English is ambiguous (UK vs elsewhere): flagged, never auto-passed.
 
-    The bio is where creators say where they are, so a location there decides it on its own.
+    The about text and the channel name are where creators say where they are, so a location there decides
+    it on its own. A creator from the market who lives abroad ('expat in Thailand') is 'expat': flagged,
+    not rejected, because a relocated creator's audience is often still the home market.
     """
     blob = " ".join(t for t in texts if t)
+    who = " ".join(t for t in (name, bio) if t)
     lang = detect_lang(blob)
     home, out = markers(cfg, blob)
-    bio_home, bio_out = markers(cfg, bio)
+    bio_home, bio_out = markers(cfg, who)
+    abroad = vet_rules.expat_place(cfg, who) if bio_home else None
     if lang and lang not in cfg["geo"]["market_langs"]:
         verdict = "out"
+    elif abroad:
+        verdict = "expat"
     elif bio_out and not bio_home:
         verdict = "out"
     elif bio_home and not bio_out:
@@ -217,7 +242,8 @@ def geo_signal(cfg, texts, bio=""):
         verdict = "market"
     else:
         verdict = "ambiguous"
-    return {"lang": lang, "home_markers": home, "out_markers": out, "bio_home": bio_home, "bio_out": bio_out, "verdict": verdict}
+    return {"lang": lang, "home_markers": home, "out_markers": out, "bio_home": bio_home, "bio_out": bio_out, "verdict": verdict,
+            "lives_in": abroad}
 
 
 # ---------------- video health ----------------
@@ -382,5 +408,7 @@ def link_page_stats(html):
         return None
     links = [x for x in found[0] if x.get("url")]
     titles = [str(x.get("title") or "") for x in links]
-    codes = sum(1 for t in titles if re.search(r"\bcode\b|% ?off|discount|\b[A-Z]{3,}\d{1,2}\b", t))
-    return {"links": len(links), "codes": codes, "titles": [t[:40] for t in titles[:10]]}
+    codes, refs = vet_rules.link_deals(links)
+    urls = [str(x.get("url")) for x in links]
+    return {"links": len(links), "codes": codes, "referrals": refs, "titles": [t[:40] for t in titles[:20]],
+            "urls": urls[:30], "hosts": sorted({vet_rules.host(u) for u in urls if vet_rules.host(u)})[:30]}

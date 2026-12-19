@@ -24,7 +24,8 @@ def main():
     open(dest, "w").write(s)
     os.makedirs(os.path.join(ROOT, "stage5", slug), exist_ok=True)
     shutil.copy(os.path.join(ROOT, "stage5", "_template_build.py"), os.path.join(ROOT, "stage5", slug, "build_template.py"))
-    print("created config/%s.yml (%d TODOs to resolve) and stage5/%s/" % (slug, s.count("TODO"), slug))
+    left = sum(1 for line in s.splitlines() if "TODO" in line and not line.lstrip().startswith("#"))
+    print("created config/%s.yml (%d TODOs to resolve) and stage5/%s/" % (slug, left, slug))
 
 
 if __name__ == "__main__":

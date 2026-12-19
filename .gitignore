@@ -12,6 +12,7 @@ stage5/*
 calibration/*.html
 !calibration/template.html
 calibration/*-feedback.json
+calibration/*-feedback/
 calibration/*-doctrine.md
 calibration/*-log.md
 /seeds

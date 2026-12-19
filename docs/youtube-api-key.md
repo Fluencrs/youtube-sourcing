@@ -90,7 +90,7 @@ file, and Claude never sees the key.
      the folder. Claude gives you this line with your real folder path filled in:
 
      ```bash
-     cd "/path/to/youtube-creator-sourcing"
+     cd "/path/to/youtube-sourcing"
      ```
 
 2. Start the helper:

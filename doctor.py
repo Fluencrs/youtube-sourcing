@@ -86,6 +86,8 @@ def main():
     line(bool(serper) or None, "SERPER_API_KEY", "set - one web search for a missing email" if serper else "not set - optional, only used to look for a missing email")
     sc = env("SCRAPECREATORS_API_KEY")
     line(bool(sc) or None, "SCRAPECREATORS_API_KEY", "set - transcripts of the top entry videos" if sc else "not set - optional, drafts refer to titles and descriptions instead of transcripts")
+    from engine import search_memory, settings as _settings
+    line(bool(env("SUPABASE_URL") and env("SUPABASE_SERVICE_KEY")) or None, "search memory", search_memory.describe_store(_settings.home()))
     print("\nSetup path")
     chosen = open(PATH_FILE).read().strip() if os.path.exists(PATH_FILE) else ""
     if yt.API_KEY:
@@ -103,13 +105,14 @@ def main():
     except Exception as e:
         line(False, "keyless", str(e)[:80])
     print("\nBrands")
-    cfgs = sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "config")) if f.endswith(".yml") and not f.startswith("_"))
+    from engine import filters, settings
+    cfgs = settings.brands(ROOT, filters.PLATFORM)
     if not cfgs:
         line(None, "config", "no brand yet - give Claude your website to start")
     for b in cfgs:
-        n = sum(1 for l in open(os.path.join(ROOT, "config", b + ".yml")) if "TODO" in l and not l.lstrip().startswith("#"))
+        n = len(settings.todos(settings.load(ROOT, b, filters.PLATFORM)))
         cal = os.path.exists(os.path.join(ROOT, "state", b + ".calibrated"))
-        line(n == 0, b, ("ready, " + ("calibrated" if cal else "not calibrated yet (first run ends with a 20-minute calibration)")) if n == 0 else "%d TODOs left in config/%s.yml" % (n, b))
+        line(n == 0, b, ("ready, " + ("calibrated" if cal else "not calibrated yet (first run ends with a 20-minute calibration)")) if n == 0 else "%d TODOs left in %s" % (n, settings.source(ROOT, b, filters.PLATFORM)))
         bdir = os.path.join(ROOT, "brand", b)
         docs = [f for f in os.listdir(bdir) if not f.startswith(".") and f != "brief.md"] if os.path.isdir(bdir) else []
         brief = os.path.exists(os.path.join(bdir, "brief.md"))
@@ -119,7 +122,7 @@ def main():
         sd = seeds.load(b)
         age = seeds.age_days(sd) if sd else None
         if sd:
-            bst = seeds.settings(filters.Cfg(os.path.join(ROOT, "config", b + ".yml")))
+            bst = seeds.settings(filters.load(ROOT, b))
             line(True, "  lateral mode", "transcripts: titles, lookalikes and transcript variations" if seeds.transcripts_on(bst) else
                  "free: titles + lookalikes" + (" - transcript mode is set but SCRAPECREATORS_API_KEY is missing" if bst["content_mode"] == "transcripts"
                                                 else " (upgrade: transcript variations with a ScrapeCreators key)"))
@@ -128,5 +131,28 @@ def main():
     print("\nWhat runs with this setup: %s" % ("full run on the official API" if yt.API_KEY else "full run in keyless mode (add YOUTUBE_API_KEY for the deeper checks)"))
 
 
+def brand_cmd(cmd, brand, motion=None):
+    """--check <brand>: exit 1 while settings are missing or hold TODOs. --explain <brand>: every value and its layer."""
+    from engine import filters, settings
+    try:
+        d = settings.load(ROOT, brand, filters.PLATFORM, motion)
+    except (FileNotFoundError, ValueError) as e:  # no settings, or a motion this platform does not offer
+        print(e)
+        return 1
+    if cmd == "--explain":
+        print("settings for %s on %s, from %s" % (brand, filters.PLATFORM, settings.source(ROOT, brand, filters.PLATFORM)))
+        for k, v, src in settings.explain(ROOT, brand, filters.PLATFORM, motion):
+            print("  %-34s %-26s %s" % (k, src, str(v).replace("\n", " ")[:70]))
+        return 0
+    left = settings.todos(d)
+    for k in left:
+        print("TODO: %s" % k)
+    if left:
+        print("resolve the TODOs above in %s first" % settings.source(ROOT, brand, filters.PLATFORM))
+    return 1 if left else 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] in ("--check", "--explain"):
+        sys.exit(brand_cmd(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None))
     main()

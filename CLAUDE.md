@@ -1,4 +1,4 @@
-# youtube-creator-sourcing: prime directives
+# youtube-sourcing: prime directives
 
 The local discovery engine behind the `creator-sourcing-youtube` skill (`.claude/skills/`).
 The engine is authoritative for **mechanism**; the skill is authoritative for **doctrine**.
@@ -10,11 +10,12 @@ Read the skill before running anything for an operator.
 python new_brand.py <slug> "<Company>" <url>   scaffold config/<slug>.yml (TODOs to resolve)
 python import_seeds.py --brand <slug> <file>   the operator's best videos/creators -> seeds/<slug>.json, profiles, content pack
 ./run_brand.sh <slug> [--fresh]                stages 1-4 in one go (--fresh re-reads channels already seen):
-  phase1.py --dry-run                            zero-cost preview of the query plan and quota
+  phase1.py --dry-run                            zero-cost preview of the query plan (why each search was chosen) and quota
   phase1.py                                      discovery + all gates -> results.json
   phase2.py                                      comment check, commenter accounts, transcripts
   phase3.py                                      handoff.json, research.txt, digest.md
 stage5/<slug>/build_<date>.py                  Stage 5: verdicts + drafts -> crm/<slug>/
+check_creator.py --brand <slug> <handle>       one creator on demand: the free gates on one channel, read only
 calibrate.py                                   calibration page for the operator's feedback
 regate.py                                      re-apply the gates to a past run, no quota
 doctor.py [--live]                             setup check; --live tests the YouTube key for 1 unit
@@ -24,6 +25,20 @@ set_key.py [youtube|serper|scrapecreators]     the OPERATOR runs it in a termina
 Always run with `.venv/bin/python`. Every brand has its own `config/<slug>.yml`,
 `state/<slug>.db`, `out/<slug>/`, `crm/<slug>/` and `stage5/<slug>/`, and optionally `brand/<slug>/`
 (the operator's brand pack and `brief.md`) and `seeds/<slug>.json` (their imported top creators).
+
+Which searches a run makes, and how deep, comes from the **search memory** (`engine/search_memory.py`, JSON
+lines under `~/creator-sourcing/search/`, or `CREATOR_SOURCING_HOME`). The seed lanes keep their share of
+`max_searches` and their own rotation; the memory spends the rest on the config's keyword and competitor
+searches: a search that keeps finding new channels continues on its next page (the next `results_per_search`
+results, free), searches never run get tried, a search that wears out rests for 30 days, and competitor
+searches are capped at 6 a run. The digest's search ledger shows the yield per lane and per search and warns
+when a run passes fewer than 15 new creators. An unreadable memory never stops a run. The optional
+`search_axes` lists (places, moments, formats, audiences, calendar moments) combine into hundreds of searches,
+rotated place by place; a search already read comes back as its "posted this week" version.
+
+The run's numbers (size and price tiers, usage rights, the first email) come from `motions/trusted.yml`, with
+`config/<slug>.yml` on top: a value in the config always wins. `doctor.py --explain <slug>` shows every value
+and where it came from.
 
 ## Directives
 
@@ -73,6 +88,13 @@ Always run with `.venv/bin/python`. Every brand has its own `config/<slug>.yml`,
 17. **Audience geography is an estimate with a confidence**, never a fact. `geo.audience_target`
     sets the target; `action: flag` by default, and `reject` only drops a clear miss at medium or
     high confidence. Never store anything per commenter: only totals.
+18. **The vetting rules about the person** live in `engine/vet_rules.py` (account vetoes, advisers,
+    journalists, brand safety, expat flag, referral and affiliate links, keyword-bait comments), and
+    one person is one creator (`engine/identity.py`): accounts merge only when the creator links
+    them; a matching name or handle is a possible match, never a merge.
+19. **CRM code ships switched off.** `engine/crm_match.py` and `engine/crm_push.py` come with the
+    engine but do nothing here: the CRM check needs a CRM snapshot this repo cannot make, and the
+    push needs `crm.push.enabled` and a HubSpot token, which the config template never sets.
 
 ## Brand and creator names stay out of git
 

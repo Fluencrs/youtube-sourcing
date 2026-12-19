@@ -17,8 +17,9 @@ def now():
 
 
 def conn(brand):
-    os.makedirs(os.path.join(ROOT, "state"), exist_ok=True)
-    c = sqlite3.connect(os.path.join(ROOT, "state", "%s.db" % brand))
+    path = os.path.join(ROOT, "state", "%s.db" % brand)  # brand = run key: <client>, or <client>/<motion>
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    c = sqlite3.connect(path)
     c.executescript("""
         create table if not exists seen(handle text primary key, first_seen text, last_seen text, lane text, reason text);
         create table if not exists queries(q text, ts text, hits integer);

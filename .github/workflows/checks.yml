@@ -6,8 +6,9 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.9, which the engine still supports
     strategy:
+      fail-fast: false  # one Python version failing never hides the other's result
       matrix:
         python: ["3.9", "3.13"]
     steps:
@@ -21,7 +22,11 @@ jobs:
         run: python -m pip install --disable-pip-version-check -q -r requirements.txt
       - name: Tests
         run: python -m unittest discover -s tests -v
+      - name: Replay check
+        run: python -m unittest tests.test_replay_check -v
       - name: Leak scan
-        run: ./scripts/leak-scan.sh
+        # the patterns are the maintainer's own (a repository secret); a copy without them skips the scan
+        run: |
+          if [ -n "$LEAK_PATTERNS" ]; then ./scripts/leak-scan.sh; else echo "leak scan skipped, no LEAK_PATTERNS secret in this repository"; fi
         env:
           LEAK_PATTERNS: ${{ secrets.LEAK_PATTERNS }}

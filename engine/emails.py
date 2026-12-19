@@ -12,6 +12,9 @@ from .providers import keyless, serper
 
 EMAIL_RX = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 JUNK_RX = re.compile(r"\.(png|jpe?g|webp|svg|gif|css|js)$|sentry|example\.|wixpress|@2x|@3x|noreply|no-reply|linktr\.ee$|@youtube\.|@beacons\.|@linktree\.", re.I)
+# Placeholder addresses that sit in website templates and form hints (user@domain.com, you@email.com).
+PLACEHOLDER_RX = re.compile(r"^(user|you|your|yourname|your\.name|name|email|mail|test|someone|john\.?doe|jane\.?doe|firstname|first\.last)@"
+                            r"(domain|email|example|yourdomain|company|website|mail|test|site)\.[a-z.]+$|@(domain|yourdomain|yoursite|email)\.com$", re.I)
 FREE_RX = re.compile(r"@(gmail|googlemail|hotmail|outlook|yahoo|icloud|me|live|aol|proton|protonmail|gmx|web|btinternet|msn)\.", re.I)
 MGMT_RX = re.compile(r"mgmt|management|talent|agency|agent|represent|\bpr@|@.*(mgmt|management|talent|agency)", re.I)
 CONTACT_RX = re.compile(r'href="([^"]*(?:contact|about|work-with|collab|enquir|kontakt)[^"]*)"', re.I)
@@ -26,7 +29,7 @@ def clean(text):
     out = []
     for e in EMAIL_RX.findall(t):
         e = e.strip(".").lower()
-        if not JUNK_RX.search(e) and e not in out:
+        if not JUNK_RX.search(e) and not PLACEHOLDER_RX.search(e) and e not in out:
             out.append(e)
     return out
 

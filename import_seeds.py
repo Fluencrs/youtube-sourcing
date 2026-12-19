@@ -254,12 +254,12 @@ def main():
     if a.show:
         return show(a.brand)
     if a.content:
-        cfg = filters.Cfg(os.path.join(ROOT, "config", "%s.yml" % a.brand))
+        cfg = filters.load(ROOT, a.brand)
         seeds.refresh_profiles(a.brand, yt)
         return content_pack(a.brand, cfg, a.videos)
     if not a.file and not a.creators:
         sys.exit("give a CSV or text file, or --creators")
-    cfg = filters.Cfg(os.path.join(ROOT, "config", "%s.yml" % a.brand))
+    cfg = filters.load(ROOT, a.brand)
     window = a.window or seeds.settings(cfg)["window_days"]
     headers, rows = read_rows(a)
     vcol = a.video or find_col(headers, VIDEO_COLS)

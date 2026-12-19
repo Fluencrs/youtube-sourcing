@@ -10,7 +10,7 @@ follow-farm pattern (follows many, followed by almost nobody, nothing posted) is
 import re
 from collections import Counter
 
-from . import filters
+from . import filters, vet_rules
 
 GENERIC_RX = re.compile(r"^(so |soo+ |such a |very |too )?(cute|adorable|love (this|it|him|her)|aw+|omg|beautiful|gorgeous|amazing|wow|nice|great|lol|haha+|first|same|yes+|no+|stop it|good (boy|girl))\W*$", re.I)
 QUESTION_RX = re.compile(r"\?|^(may i|anyone know|is there|how|what|where|which|when|why|can|could|does|do you|did you|is it|are they|would you|any (tips|advice))\b", re.I)
@@ -29,11 +29,16 @@ def classify(text):
 
 
 def texture(rows):
+    """Comment kinds over the sample. Keyword-bait replies ('BUDGET', 'save') that trigger an automated DM
+    are counted apart and left out: they say nothing about the audience. n is what remains."""
+    read = len(rows)
+    bait = vet_rules.bait_rows([r["text"] for r in rows])
+    rows = [r for i, r in enumerate(rows) if i not in bait]
     kinds = Counter(classify(r["text"]) for r in rows)
     n = len(rows) or 1
     dup = len(rows) - len({r["text"].strip().lower() for r in rows})
     return {
-        "n": len(rows), "question": kinds["question"], "specific": kinds["specific"], "short": kinds["short"],
+        "n": len(rows), "read": read, "bait": len(bait), "question": kinds["question"], "specific": kinds["specific"], "short": kinds["short"],
         "generic": kinds["generic"], "emoji": kinds["emoji"], "duplicates": dup,
         "creator_liked": sum(1 for r in rows if r.get("creator_liked")),
         "substantive_share": round((kinds["question"] + kinds["specific"]) / n, 2),
@@ -43,6 +48,8 @@ def texture(rows):
 def score(cfg, rows, commenters_summary, buyer_rx=None):
     """0-100. Substantive comments carry half, real commenters a third, market language the rest."""
     tx = texture(rows)
+    bait = vet_rules.bait_rows([r["text"] for r in rows])
+    rows = [r for i, r in enumerate(rows) if i not in bait]  # keyword replies are neither buyers nor market language
     for r in rows:  # comments carry no language tag
         if "lang" not in r:
             r["lang"] = filters.detect_lang(r["text"])

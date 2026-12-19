@@ -11,13 +11,14 @@ public pages and the RSS feed and sees 15 uploads instead of 50.
 """
 import argparse
 import copy
+import json
 import os
 import re
 import sys
 from collections import Counter
 from datetime import date
 
-from engine import emails, filters, ledger, platform, seeds, store
+from engine import contacts, crm_match, emails, filters, identity, ledger, platform, pricing, search_memory, seeds, settings, store, tiers, vet_rules
 from engine.providers import yt
 from engine.providers.http import call, pace
 
@@ -27,6 +28,10 @@ STRICT_SPONSOR_RX = re.compile(r"sponsored by|is sponsored|for sponsoring|paid p
 SPONSOR_NAME_RX = re.compile(r"(?:sponsored by|thanks to|thank you to|partnered with|in partnership with)\s+@?([A-Z][A-Za-z0-9&'.]+(?: [A-Z][A-Za-z0-9&'.]+){0,2})")
 LATERAL = ("content", "seed", "lookalike")  # the lanes that start from the operator's own top videos and creators
 URL_RX = re.compile(r"https?://[^\s)\]>\"']+")
+# A standing line that only discloses affiliate links, or heads a list of social profiles, is not a deal.
+DISCLOSURE_RX = re.compile(r"disclaimer|\bftc\b|affiliate[- ]links?\b.{0,40}\b(are|is|marked|may|which|mean)|links?\b.{0,30}\bmay be affiliate|may (earn|receive|provide)"
+                           r"|small commission|gekennzeichnet|sind affiliate|\bwerbung\b", re.I)
+SOCIAL_HEADER_RX = re.compile(r"\b(socials?|social media|follow me)\b", re.I)
 SOCIAL_HOSTS = ("youtube.com", "youtu.be", "instagram.com", "tiktok.com", "facebook.com", "twitter.com", "x.com", "amzn.to", "amazon.", "bit.ly", "goo.gl", "discord.", "patreon.com", "twitch.tv", "spotify.com", "apple.com")
 
 
@@ -34,40 +39,68 @@ def log(*a):
     print(*a, flush=True)
 
 
-def plan_queries(cfg):
-    lanes, q = cfg["lanes"], []
+def plan_queries(cfg, today=None):
+    """The pool: every search the client file's lanes name. The search memory picks the run's share of it
+    (plan_run); max_searches is the budget, no longer a cut through this list. The client file's search_axes lists
+    add their generated searches (engine/search_memory.py)."""
+    lanes, q = search_memory.lanes(cfg, today), []
     for t in lanes.get("keyword") or []:
         q.append(("keyword", t, None))
     if lanes.get("competitor_collab"):
         for b in cfg.brands:
             term = (b["rx"].pattern.split("|")[0].replace("\\", "")) if b["rx"] else b["name"]
             q.append(("competitor_collab", "%s %s" % (term, cfg.get("collab_suffix", "review")), b["name"]))
-    return q[: cfg.get("max_searches", 14)]
+    return q
+
+
+LABELS = {"serper": "youtube search"}  # the memory's paged group is YouTube's own search on this engine
+
+
+def plan_run(cfg, memory, today, run_key, seed_queries=()):
+    """The run's searches from the search memory (engine/search_memory.py). The seed lanes keep their share of
+    max_searches and their own rotation (engine/seeds.py); the memory spends the rest on the client file's
+    keyword and competitor searches, continuing a search that keeps yielding on its next page (the next
+    results_per_search results, free). Returns (pool, budget, plan); the plan's searches include the seeds'."""
+    pool = plan_queries(cfg, today)
+    budget = {"serper": max(0, cfg.get("max_searches", 14) - len(seed_queries))}
+    sp = search_memory.plan(cfg, pool, budget, memory, today, run_key, labels=LABELS)
+    sp["searches"] += search_memory.fixed(list(seed_queries), "seed lane: the seeds' own rotation (engine/seeds.py)")
+    return pool, budget, sp
 
 
 def discover(cfg, c, queries, use_state):
     """One search per query. A candidate is a channel; the video that surfaced it is its entry video."""
     cands, qlog = {}, []
-    for lane, q, brand in queries:
+    n = cfg.get("results_per_search", 25)
+    for item in queries:  # (lane, query, brand) and, from the search memory, the page to read
+        lane, q, brand = item[:3]
+        page = item[3] if len(item) > 3 else 1
+        sent, recent = search_memory.split_recent(q)  # a "posted this week" search: the text without its mark, newest uploads first
         # search is the one expensive API call (100 units). The keyless search returns the same kind of
         # result for nothing, so it is the default and the quota goes to channels and comments instead.
-        if cfg.get("search_backend", "keyless") == "keyless":
-            r = yt._k_search(q, cfg.get("results_per_search", 25))
+        if recent:  # the newest uploads for the search, keyless and free
+            r = yt.search_recent(sent, n)
+        elif page > 1:  # a later page: the next n results of the same search, always keyless (free)
+            r = yt._k_search(sent, n * page)
+            r = dict(r, rows=r["rows"][(page - 1) * n:])
+        elif cfg.get("search_backend", "keyless") == "keyless":
+            r = yt._k_search(sent, n)
             if r["error"] or not r["rows"]:
-                r = yt.search(q, cfg.get("results_per_search", 25))
+                r = yt.search(sent, n)
         else:
-            r = yt.search(q, cfg.get("results_per_search", 25))
+            r = yt.search(sent, n)
         for row in r["rows"]:
             d = cands.setdefault(row["channel_id"], {"channel_id": row["channel_id"], "name": row["channel"], "lanes": [], "entry_posts": [], "texts": [],
                                                     "snippet_emails": [], "collab_hits": []})
             d["lanes"].append(lane)
+            d.setdefault("queries", []).append([lane, q, page])
             d["texts"].append(row["title"])
             if lane in LATERAL and brand not in d.setdefault("seed_of", []):
                 d["seed_of"].append(brand)
             post = {"url": platform.post_url(row["video_id"]), "caption": row["title"], "lane": lane, "query": q}
             (d["collab_hits"] if lane == "competitor_collab" else d["entry_posts"]).append(dict(post, brand=brand))
-        qlog.append({"lane": lane, "query": q, "hits": len(r["rows"]), "error": r["error"]})
-        log("  %-17s %2d hits  %s%s" % (lane, len(r["rows"]), q[:78], "  ERR " + r["error"] if r["error"] else ""))
+        qlog.append({"lane": lane, "query": q, "hits": len(r["rows"]), "error": r["error"], "page": page})
+        log("  %-17s p%d %2d hits  %s%s" % (lane, page, len(r["rows"]), q[:78], "  ERR " + r["error"] if r["error"] else ""))
         if use_state:
             store.log_query(c, q, len(r["rows"]))
     return cands, qlog
@@ -144,7 +177,7 @@ def score(cfg, rec):
         share = min(1.0, ag["estimate"] / (ag.get("min_share") or 0.5))
         add(W["geography"] * share, "geography: audience about %d%% in %s (%s confidence)" % (round(100 * ag["estimate"]), "/".join(ag["target"]), ag["confidence"]))
     else:
-        add(W["geography"] * {"market": 1.0, "ambiguous": 0.3}.get(g, 0), "geography: %s" % g)
+        add(W["geography"] * {"market": 1.0, "ambiguous": 0.3, "expat": 0.3}.get(g, 0), "geography: %s" % g)
     best, label = 0.0, "no brand history seen"
     for r in rec.get("relationships") or []:
         if r["kind"] == "own":
@@ -164,16 +197,25 @@ def score(cfg, rec):
             best, label = v, l
     if best < 0.3 and rec.get("sponsored_videos"):
         best, label = 0.3, "%d sponsored video(s) for other brands" % rec["sponsored_videos"]
+    av, al = vet_rules.affiliate_signal(rec)  # the creator's own referral and affiliate links: a positive signal
+    if av > best:
+        best, label = av, al
     add(W["brand_proof"] * best, "brand proof: %s" % label)
     pv = rec.get("paid_vs_organic") or {}
-    if pv.get("ratio") is not None and pv["ratio"] < 0.6 and pv["paid_n"] >= 3:
+    if pricing.penalize(cfg) and pv.get("ratio") is not None and pv["ratio"] < 0.6 and pv["paid_n"] >= 3:  # not for Trusted (engine/pricing.py)
         add(-10, "penalty: sponsored videos get %d%% of the views of the rest" % round(100 * pv["ratio"]))
     lk = rec.get("lookalike")
     if lk:
         add(5 if lk["similarity"] >= 0.5 else 3, "bonus: lookalike of your top creator %s (%.2f)" % (lk["seed"], lk["similarity"]))
     lp = rec.get("link_page") or {}
-    if lp.get("links", 0) >= cfg.get("heavy_link_page", 12):
+    deals, sat = vet_rules.saturation(cfg, rec)
+    if sat:
+        add(-5, "penalty: link page carries %d deal, code or referral links, promotes many brands" % deals)
+    elif lp.get("links", 0) >= cfg.get("heavy_link_page", 12):
         add(-5, "penalty: link page lists %d links, promotes many products" % lp["links"])
+    au_flag = vet_rules.bait_flag((rec.get("audience") or {}).get("texture"))
+    if au_flag:
+        why.append("+0 note: %s" % au_flag)
     return int(max(0, min(100, round(pts)))), why
 
 
@@ -224,12 +266,23 @@ def judge(cfg, cand, meta, videos, fetch_links=True):
     corp = filters.looks_corporate(cfg, name, h, bio[:160])
     if corp:
         return out("reject", corp)
+    veto = vet_rules.account_veto(name, bio)
+    if veto:
+        return out("reject", veto)
+    adv_reject, adv_flag = vet_rules.adviser_gate(cfg, name, bio)
+    if adv_reject:
+        return out("reject", adv_reject)
+    for f in (adv_flag, vet_rules.journalist(name, bio)):
+        if f:
+            rec["flags"].append(f)
     link = bio_link(bio)
     rec["bio_link"] = link
     bio_page = None
     if link and fetch_links:
         pace()
         bio_page = call(link, raw=True, timeout=20)
+        if bio_page[0] != 200:
+            rec["flags"].append("link page not read (HTTP %s): competitor links and referral links on it were not checked" % bio_page[0])
         rec["link_page"] = filters.link_page_stats(bio_page[1] or "")
     org = filters.looks_organisation(cfg, bio, (rec.get("link_page") or {}).get("titles"), None)
     if org:
@@ -278,6 +331,9 @@ def judge(cfg, cand, meta, videos, fetch_links=True):
     rec.update(bucket=bucket, bucket_why=bwhy)
     if bucket in ("off", "neutral"):
         return out("reject", bwhy)
+    unsafe = vet_rules.brand_safety(cfg, " ".join([name, bio] + titles))
+    if unsafe:
+        return out("reject", unsafe)
     recent = sorted(longs, key=lambda v: -(v["ts"] or 0))
     rec["domain_share"] = filters.domain_share(cfg, [v["caption"] for v in recent[: cfg["recent_posts"]]])
     rec["domain_share_history"] = filters.domain_share(cfg, titles)
@@ -286,13 +342,19 @@ def judge(cfg, cand, meta, videos, fetch_links=True):
     if rec["domain_share"] < cfg.get("flag_domain_share", 0):
         rec["flags"].append("the domain is a side theme: %d%% of recent titles" % round(100 * rec["domain_share"]))
     # ---- geography: the channel's stated country decides when there is one ----
-    geo = filters.geo_signal(cfg, [name, bio] + titles[: cfg["recent_posts"]], bio)
+    geo = filters.geo_signal(cfg, [name, bio] + titles[: cfg["recent_posts"]], bio, name)
     if rec["country"]:
         geo["country"] = rec["country"]
         geo["verdict"] = "market" if rec["country"] in cfg["geo"]["markets"] else "out"
     rec["geo"] = geo
     if geo["verdict"] == "out" and cfg["geo"]["mode"] == "reject":
         return out("reject", "geo_out:%s" % (rec["country"] or "lang=%s out_markers=%d" % (geo["lang"], geo["out_markers"])))
+    # City-focused brands (geo.require_place): the creator must name a target place somewhere they wrote it:
+    # name, bio, recent or older posts, or the post that found them. Without one the creator is outside the focus.
+    if cfg["geo"].get("require_place") and not filters.markers(cfg, " ".join(t for t in [name, bio] + titles + [x.get("caption") or x.get("title") or "" for x in cand["entry_posts"]] if t))[0]:
+        return out("reject", "place_unconfirmed:no target city or neighbourhood named in the bio or posts")
+    if geo["verdict"] == "expat":
+        rec["flags"].append("lives outside the market (%s): a relocated creator's audience is often still home-market. Check the audience before outreach" % geo["lives_in"])
     if geo["verdict"] == "ambiguous":
         rec["flags"].append("geography unconfirmed: no country on the channel and no home-market signal, check before outreach")
     # ---- sponsorship history: descriptions carry it for the whole back catalogue ----
@@ -304,7 +366,19 @@ def judge(cfg, cand, meta, videos, fetch_links=True):
         v["paid_flag"] = bool(STRICT_SPONSOR_RX.search(v.get("description") or "")) if boiler else hit
     if boiler:
         rec["flags"].append("the same promo wording is in %d%% of descriptions, so only explicit sponsor statements were counted" % round(100 * sum(loose) / len(videos)))
-    rposts = [{"caption": v["caption"] + " " + (v.get("description") or ""), "ts": v.get("ts"), "url": v["url"], "paid_flag": v["paid_flag"]} for v in videos]
+    aff = vet_rules.standing_affiliate_lines([v.get("description") or "" for v in videos])
+    deals = [ln for ln in aff if not DISCLOSURE_RX.search(ln) and not SOCIAL_HEADER_RX.search(ln)]
+    if aff and not all(SOCIAL_HEADER_RX.search(ln) for ln in aff):
+        # count the deals; a channel that only discloses affiliate links still runs them, so it counts once
+        rec["affiliate_lines"] = [ln[:160] for ln in (deals or [ln for ln in aff if DISCLOSURE_RX.search(ln)][:1])]
+        hay = " | ".join(deals)
+        rec["affiliate_brands"] = sorted(b["name"] for b in cfg.brands if b["rx"] and b["kind"] == "indirect" and b["rx"].search(hay))
+    # the creator's own standing deal lines are not sponsorships: they come out before brands are counted
+    standing = {ln.lower() for ln in aff or []}
+
+    def without_deals(v):
+        return "\n".join(ln for ln in (v.get("description") or "").splitlines() if ln.strip().lower() not in standing)
+    rposts = [{"caption": v["caption"] + " " + without_deals(v), "ts": v.get("ts"), "url": v["url"], "paid_flag": v["paid_flag"]} for v in videos]
     seen_urls = {v["url"] for v in videos}
     rposts += [{"caption": x["caption"], "ts": None, "url": x["url"]} for x in cand["collab_hits"] if x["url"] not in seen_urls]
     rels = filters.relationships(cfg, rposts)
@@ -327,17 +401,24 @@ def judge(cfg, cand, meta, videos, fetch_links=True):
     rec["promo_share"] = round(sum(1 for v in longs if v["paid_flag"]) / len(longs), 2)
     pv = filters.paid_vs_organic(cfg, paid_posts)
     rec["paid_vs_organic"] = pv
-    if pv["ratio"] is not None and pv["ratio"] < 0.6:
+    flag, note = pricing.sponsored(cfg, pv)  # Trusted: normal when not boosted, and a price argument
+    if note:
+        rec["price_note"] = note
+    if flag:
+        rec["flags"].append(flag)
+    elif pricing.penalize(cfg) and pv["ratio"] is not None and pv["ratio"] < 0.6:
         rec["flags"].append("sponsored videos get %d%% of the views of the rest (%d sponsored videos seen): the audience tunes out sponsored content" % (round(100 * pv["ratio"]), pv["paid_n"]))
     rec["notable_posts"] = filters.notable_posts(cfg, paid_posts, stats)
     if rec.get("link_page"):
-        titles_lp = " | ".join(rec["link_page"].get("titles") or [])
-        for b in cfg.brands:
-            if b["rx"] and b["rx"].search(titles_lp) and b["kind"] == "own":
-                return out("skip_existing_partner", "live link or code for %s on the link page" % b["name"])
-            if b["rx"] and b["rx"].search(titles_lp):
-                rec["flags"].append("link page carries a live link or code for %s (%s competitor): check exclusivity" % (b["name"], b["kind"]))
-        if rec["link_page"]["links"] >= cfg.get("heavy_link_page", 12):
+        # a tracked brand on the link page, by link title or link address, is an active relationship
+        own_lp, lp_flags, rec["link_page_brands"] = vet_rules.link_page_brand_flags(cfg, rec["link_page"])
+        if own_lp:
+            return out("skip_existing_partner", "live link or code for %s on the link page" % own_lp)
+        rec["flags"] += lp_flags
+        _, sat = vet_rules.saturation(cfg, rec)
+        if sat:
+            rec["flags"].append(sat)
+        elif rec["link_page"]["links"] >= cfg.get("heavy_link_page", 12):
             rec["flags"].append("link page lists %d links: promotes many products, so the audience may be saturated and rates may be high" % rec["link_page"]["links"])
     # ---- email ladder: the about text and the creator's own recent descriptions, then the link page ----
     own_text = bio + "\n" + "\n".join((v.get("description") or "")[:1500] for v in recent[:5])
@@ -346,6 +427,7 @@ def judge(cfg, cand, meta, videos, fetch_links=True):
     rec["entry_posts"] = pick_entry_posts(cfg, dict(cand, _format=rec["format"]), videos, rels)
     rec["recent_videos"] = [{"url": v["url"], "caption": v["caption"][:160], "views": v.get("views"), "likes": v.get("likes"), "comments": v.get("comments"), "ts": v.get("ts"),
                              "is_short": v.get("is_short"), "paid": v["paid_flag"]} for v in videos]
+    rec["about_links"] = [u.rstrip(".,") for u in URL_RX.findall(bio)][:20]  # before the trim: links to the creator's other accounts sit at the end
     rec["bio"] = bio[:600]
     profs = getattr(cfg, "seed_profiles", None)
     if profs:  # creator dimension: how close is this channel to one of the operator's top creators
@@ -353,40 +435,113 @@ def judge(cfg, cand, meta, videos, fetch_links=True):
         if seed and sim >= seeds.settings(cfg)["lookalike_min"]:
             rec["lookalike"] = {"seed": seed, "similarity": sim, "shared": shared}
             rec["flags"].append("lookalike of your top creator %s: similarity %.2f (shared: %s)" % (seed, sim, ", ".join(shared) or "size, country, format"))
+    # size tier: followers decide the tier, views the price tier (engine/tiers.py)
+    rec["tier"] = tiers.assign(cfg, rec.get("followers"), (rec.get("stats") or {}).get("median_views_organic"))
+    if rec["tier"]["priced"] != rec["tier"]["followers"] and rec["tier"]["note"]:
+        rec["flags"].append(rec["tier"]["note"])
+    # contact by size: from macro up an accepted management address is the contact (engine/contacts.py)
+    contact, mflag = contacts.prefer(cfg, rec["tier"]["followers"], rec.get("emails_found") or [], rec.get("email_meta"))
+    if contact is not rec.get("email_meta"):
+        rec.update(email=contact["email"], email_meta=contact)
+    if mflag:
+        rec["flags"].append(mflag)
     rec["score"], rec["score_why"] = score(cfg, rec)
     return out("review" if cfg["hold_auto"] else "auto", "passed all gates")
+
+
+def add_linked(cfg, cands):
+    """Add the YouTube channels that creators linked to from TikTok or Instagram and that were never screened
+    here (the shared identity store). A handle is turned into a channel id once, keyless, and the answer is
+    cached in state/linked_handles.json. At most `max_linked` new lookups a run (default 20)."""
+    ic = identity.conn(identity.store_path(cfg, ROOT))
+    handles = identity.linked_candidates(ic, "youtube")
+    ic.close()
+    if not handles:
+        return 0
+    cache_path = os.path.join(ROOT, "state", "linked_handles.json")
+    try:
+        cache = json.load(open(cache_path))
+    except (OSError, ValueError):
+        cache = {}
+    looked, added = 0, 0
+    for h in handles:
+        if h not in cache:
+            if looked >= cfg.get("max_linked", 20):
+                continue
+            looked += 1
+            cache[h] = yt.channel_id_for_handle(h)
+        cid = cache[h]
+        if not cid:
+            continue
+        d = cands.setdefault(cid, {"channel_id": cid, "name": h, "lanes": [], "entry_posts": [], "texts": [], "snippet_emails": [], "collab_hits": []})
+        d["lanes"].append("linked_from_other_platform")
+        added += 1
+    store.dump_json(cache, cache_path)
+    return added
+
+
+def run_date(d):
+    """A YYYY-MM-DD date, or a clear argparse error."""
+    return str(date.fromisoformat(d))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--brand", required=True)
+    ap.add_argument("--motion", default=settings.DEFAULT_MOTION, help="trusted (default), or another motion in motions/")
+    ap.add_argument("--owner", default=os.environ.get("RUN_OWNER", ""), help="who runs it; recorded on every result")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-state", action="store_true")
     ap.add_argument("--out")
+    ap.add_argument("--date", type=run_date, default=str(date.today()),
+                    help="the run date (YYYY-MM-DD); run_brand.sh sets it once so a run past midnight keeps one folder")
     a = ap.parse_args()
-    cfg = filters.Cfg(os.path.join(ROOT, "config", "%s.yml" % a.brand))
+    cfg = filters.load(ROOT, a.brand, a.motion)
     cfg.seed_ids = seeds.ids(a.brand)
     cfg.seed_profiles = seeds.profiles_for(a.brand)
-    queries = plan_queries(cfg)
     use_state = not a.no_state
-    c = store.conn(a.brand) if use_state else None
+    key = settings.run_key(a.brand, a.motion)
+    c = store.conn(key) if use_state else None
     relevant = lambda t: filters.classify_relevance(cfg, t)[0] in ("core", "domain")
     sq, seeds_used, seed_status = seeds.plan(cfg, a.brand, c, cfg.get("max_searches", 14), yt.rss, relevant)
-    if sq:  # seed searches take their share of the budget; the moment and competitor searches keep the rest
-        queries = queries[: max(0, cfg.get("max_searches", 14) - len(sq))] + sq
     log("seeds: %s" % seed_status)
+    # the search memory: which searches to run this time and on which page, from what earlier runs got out of them.
+    # Supabase when its keys are set, else JSON lines under the config home; a run without state keeps it in this process.
+    memory = search_memory.Memory(search_memory.store(settings.home()) if use_state else None, settings.parse_key(a.brand)[0], "youtube", a.motion,
+                                  pending_path=os.path.join(ROOT, "state", key, "search-pending.jsonl"))
+    if memory.problem:
+        log(memory.problem)
+    if use_state and memory.fresh():  # the first run with a memory: searches already read to page 1 continue at page 2
+        memory.seed_from_log(plan_queries(cfg, a.date), c.execute("select q, ts, hits from queries").fetchall())
+    # what happened next in HubSpot to the creators earlier searches found: worked, rejected (engine/search_memory.py)
+    if use_state:
+        oc = search_memory.outcomes(memory, "youtube", search_memory.load_runs(os.path.join(ROOT, "out", key), a.date, search_memory.settings(cfg)["outcome_days"]),
+                                    search_memory.crm_contacts(ROOT, settings.parse_key(a.brand)[0]), a.date, cfg)
+        if oc["advanced"]:
+            log("search memory: from HubSpot, %d creators earlier searches found are in HubSpot, %d moved past New, %d rejected" % (oc["advanced"], oc["worked"], oc["rejected"]))
+    pool, budget, sp = plan_run(cfg, memory, a.date, key, sq)
+    queries = [(p["lane"], p["text"], p["brand"], p["page"]) for p in sp["searches"]]
     if a.dry_run:
-        n = Counter(l for l, _, _ in queries)
-        log("query plan: %s" % dict(n))
-        for lane, q, _ in queries:
-            log("  %-17s %s" % (lane, q))
+        for line in search_memory.plan_lines(sp, budget):
+            log(line)
+        log("search memory: %s" % (memory.store.describe() if memory.store is not None else "this process only (--no-state)"))
         qd = yt.quota_today()
         api_search = cfg.get("search_backend", "keyless") == "api"
         log("backend: %s | search: %s | a run may use %d quota units | today %d of %d used, %d of %d runs" % (
             "YouTube Data API" if yt.API_KEY else "keyless (no YOUTUBE_API_KEY)", "API, %d units" % (100 * len(queries)) if api_search else "keyless, no quota",
             yt.RUN_CAP, qd["units"], qd["daily_cap"], qd["runs"], qd["max_api_runs"]))
         return
-    out_dir = a.out or os.path.join(ROOT, "out", a.brand, str(date.today()))
+    # creators already in the client's CRM leave the run before anything is spent on them (engine/crm_match.py)
+    crm = crm_match.RunGate(ROOT, settings.parse_key(a.brand)[0], cfg, "youtube")
+    if crm.problem():
+        sys.exit("CRM check: %s" % crm.problem())
+    log(crm.status())
+
+    def crm_skip(cand, h, found=()):
+        r = crm.before({"handle": h, "lanes": cand["lanes"]}, found)
+        return dict(r, channel_id=cand["channel_id"], name=cand["name"]) if r else None
+
+    out_dir = a.out or os.path.join(ROOT, "out", settings.run_key(a.brand, a.motion), a.date)
     ledger.start_run(cfg.get("caps") or {}, os.environ.get("RUN_TAG"))
     log("== api: %s" % yt.start_run())
     n_prof = seeds.refresh_profiles(a.brand, yt)
@@ -406,14 +561,20 @@ def main():
     if peer_rows:
         log("  lookalike         %2d peer creators commenting on your top creators' videos" % len(peer_rows))
     seeds.mark_walked(c, seeds_used + peers_used)
+    if use_state:  # channels creators linked to from their profile on another platform, never screened here
+        n_linked = add_linked(cfg, cands)
+        if n_linked:
+            log("  linked            %2d channels creators linked to from another platform" % n_linked)
     store.dump_json({"candidates": cands, "queries": qlog}, os.path.join(out_dir, "discovery.json"))
     log("candidates: %d unique channels" % len(cands))
-    # lateral finds first: they sit next to what already worked and pass far more often than cold searches
-    order = sorted(cands.values(), key=lambda d: -(2 * len(set(d["lanes"])) + len(d["entry_posts"]) + (3 if set(d["lanes"]) & set(LATERAL) else 0)))
+    # lateral finds first: they sit next to what already worked and pass far more often than cold searches.
+    # So do channels a creator linked to from another platform: the same person, already found there.
+    order = sorted(cands.values(), key=lambda d: -(2 * len(set(d["lanes"])) + len(d["entry_posts"]) + (3 if set(d["lanes"]) & set(LATERAL) else 0)
+                                                    + (3 if "linked_from_other_platform" in d["lanes"] else 0)))
     log("== gates")
     results, enrich, st = [], {}, {"channels": 0, "channel_fail": 0, "history_fail": 0}
     for i, cand in enumerate(order, 1):
-        rec = title_gate(cfg, c, cand, use_state)
+        rec = title_gate(cfg, c, cand, use_state) or crm_skip(cand, cand["channel_id"], cand.get("snippet_emails"))
         if rec is None and st["channels"] >= cfg["max_profiles"]:
             rec = {"handle": cand["channel_id"], "channel_id": cand["channel_id"], "name": cand["name"], "lane": "not_checked", "reason": "channel_budget", "lanes": sorted(set(cand["lanes"]))}
         if rec is None:
@@ -422,6 +583,8 @@ def main():
             if meta.get("error"):
                 st["channel_fail"] += 1
                 rec = {"handle": cand["channel_id"], "channel_id": cand["channel_id"], "name": cand["name"], "lane": "review_unverified", "reason": "channel_unreadable", "lanes": sorted(set(cand["lanes"]))}
+            elif meta.get("handle") and crm.ix and (skip := crm_skip(cand, meta["handle"])):  # the @handle, before the upload history is read
+                rec = skip
             else:
                 band, subs = cfg["band"], meta.get("subs")
                 videos = []
@@ -438,8 +601,9 @@ def main():
                     rec = {"handle": cand["channel_id"], "channel_id": cand["channel_id"], "name": cand["name"], "lane": "error", "reason": str(e)[:160], "lanes": sorted(set(cand["lanes"]))}
                 if use_state and rec["lane"] in ("review", "auto"):
                     store.snapshot(c, cand["channel_id"], [v for v in videos if v.get("id")])
+        rec = crm.after(rec, {"youtube": rec.get("channel_id")})  # every email found, before the paid deep check
         results.append(rec)
-        if use_state and rec["lane"] not in ("not_checked", "error", "skip_seen", "review_unverified"):
+        if use_state and rec["lane"] not in ("not_checked", "error", "skip_seen", "review_unverified", crm_match.SKIP_LANE):
             store.mark_seen(c, rec["channel_id"], rec["lane"], rec["reason"])
         if rec["lane"] in ("review", "auto"):
             log("  [%3d/%d] PASS %-28s subs=%-7s views=%-7s %s email=%s score=%s" % (i, len(order), rec["handle"][:28], rec.get("followers"),
@@ -452,18 +616,28 @@ def main():
     lanes = Counter(r["lane"] for r in results)
     reasons = Counter(r["reason"].split(":")[0] for r in results if r["lane"] == "reject")
     passed = [r for r in results if r["lane"] in ("review", "auto")]
+    # the search memory learns from this run: results, new creators and passers per search and page (engine/search_memory.py)
+    search = search_memory.record(memory, a.date, sp["searches"], {"candidates": cands, "queries": qlog}, results, cfg)
     digest = {
-        "brand": a.brand, "date": str(date.today()), "queries": qlog, "candidates": len(cands), "lanes": dict(lanes),
+        "brand": a.brand, "motion": a.motion, "owner": a.owner, "date": a.date, "queries": qlog, "candidates": len(cands), "lanes": dict(lanes),
         "reject_reasons": dict(reasons.most_common()), "passed": len(passed), "with_email": sum(1 for r in passed if r.get("email")),
         "email_steps": dict(Counter(r["email_meta"]["step"] for r in passed if r.get("email_meta"))),
-        "seeds": seed_status, "keyless": st, "backend": yt.backend(), "api_units": yt.API_UNITS[0], "quota": yt.quota_today(), "ledger": ledger.summary(),
+        "seeds": seed_status, "keyless": st, "backend": yt.backend(), "api_units": yt.API_UNITS[0], "quota": yt.quota_today(), "ledger": ledger.summary(), "crm": crm.summary(),
+        "search": search,
     }
     store.dump_json({"digest": digest, "results": results}, os.path.join(out_dir, "results.json"))
     log("== digest")
+    for line in [search["warning"], search["memory_problem"], search["save_problem"]] + search["notes"]:
+        if line:
+            log(line)
+    log("search: %d new creators found, %d passed; paused %s, revived %s" % (search["new"], search["passed"],
+        ", ".join(e["text"][:40] for e in search["events"] if e["what"] == "paused") or "none", ", ".join(e["text"][:40] for e in search["events"] if e["what"] == "revived") or "none"))
     log("lanes:", dict(lanes))
     log("reject reasons:", dict(reasons.most_common()))
     log("passed %d | with email %d %s" % (len(passed), digest["with_email"], digest["email_steps"]))
     log("channels: %s | backend %s, %d api units this phase" % (st, yt.backend(), yt.API_UNITS[0]))
+    for line in crm.log_lines():
+        log(line)
     log("-> %s" % os.path.join(out_dir, "results.json"))
 
 
