@@ -23,6 +23,10 @@ marketing themselves, and agencies sourcing for a client.
 | **Comment check** | Up to 100 comments on a relevant video: real questions or generic praise, whether the creator replies, how many commenter accounts are brand new |
 | **Sponsorship history** | Which competitors a creator has worked with, how often and how recently, from the last 50 uploads |
 | **Email-first contact** | Addresses the creator published, each stored with its source. None is ever guessed |
+| **Search memory** | Every run remembers what each search found. Searches that keep finding new creators are read a page deeper, new ones are always tried, worn-out ones rest for 30 days |
+| **Vetting rules about the person** | Account vetoes, regulated advisers, journalists, brand-safety words, referral links as a plus. One person is one creator: a creator found under two accounts is reported once |
+| **City and country** | Each creator's city (when they name it) and country, as fields on the contact sheet. Caption languages include the Nordic languages and Dutch |
+| **Check one creator** | Drop a single @handle or link and get a fit verdict in about a minute, without a full run |
 | **A score you can read** | 0 to 100, every point explained. Comments carry the most weight |
 | **Vetting note and draft** | A verdict with reasons, the videos worth opening, and a first message that references the creator's own video |
 | **20-minute calibration** | After your first run you review the calls on one page; the engine is tuned to your judgment |
@@ -78,7 +82,7 @@ Either:
 - **Or clone it** with git:
 
   ```bash
-  git clone https://github.com/hakon-junge/youtube-creator-sourcing.git
+  git clone https://github.com/Fluencrs/youtube-sourcing.git
   ```
 
 Then, in that folder:
@@ -198,5 +202,5 @@ response times.
 - **A security problem?** Report it privately: see [SECURITY.md](SECURITY.md).
 - If this saves you time, a star helps other partnership people find it.
 
-Maintained by [Fluencrs](https://github.com/hakon-junge). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Maintained by [Fluencrs](https://github.com/Fluencrs). See [CONTRIBUTING.md](CONTRIBUTING.md).
 Licensed [MIT](LICENSE).

@@ -1,0 +1,317 @@
+{
+ "adviser_business": {
+  "flags": [],
+  "lane": "reject",
+  "reason": "adviser_business:Mortgage broker + Book a free call"
+ },
+ "brand_safety": {
+  "bucket": "core",
+  "flags": [],
+  "lane": "reject",
+  "median_views": 5166,
+  "reason": "brand_safety:OnlyFans"
+ },
+ "competitor_work": {
+  "bucket": "core",
+  "email": "kim@rivals.example",
+  "email_type": "business",
+  "flags": [
+   "active with direct competitor Rootsy: check exclusivity"
+  ],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 5074,
+  "reason": "passed all gates",
+  "score": 82,
+  "score_why": [
+   "+20 views: long-form median 5074",
+   "+15 relevance: core",
+   "+15 contact: email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+10 geography: market",
+   "+12 brand proof: 4 sponsored video(s) for direct competitor Rootsy (active)"
+  ],
+  "tier": {
+   "floor": 3000,
+   "followers": "micro",
+   "note": null,
+   "priced": "micro",
+   "views": "micro"
+  }
+ },
+ "dormant": {
+  "flags": [],
+  "lane": "reject",
+  "median_views": 5166,
+  "reason": "dormant:150d"
+ },
+ "expat": {
+  "bucket": "core",
+  "flags": [
+   "lives outside the market (Bangkok): a relocated creator's audience is often still home-market. Check the audience before outreach"
+  ],
+  "geo": "expat",
+  "lane": "review",
+  "median_views": 5166,
+  "reason": "passed all gates",
+  "score": 48,
+  "score_why": [
+   "+20 views: long-form median 5166",
+   "+15 relevance: core",
+   "+0 contact: no email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+3 geography: expat",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 3000,
+   "followers": "micro",
+   "note": null,
+   "priced": "micro",
+   "views": "micro"
+  }
+ },
+ "institution": {
+  "flags": [],
+  "lane": "reject",
+  "reason": "institution:University"
+ },
+ "journalist": {
+  "bucket": "core",
+  "flags": [
+   "journalist or broadcaster (presenter, BBC): newsroom rules may rule out paid promotions. Check first; a PR or expert angle may fit better"
+  ],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 5166,
+  "reason": "passed all gates",
+  "score": 55,
+  "score_why": [
+   "+20 views: long-form median 5166",
+   "+15 relevance: core",
+   "+0 contact: no email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+10 geography: market",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 3000,
+   "followers": "micro",
+   "note": null,
+   "priced": "micro",
+   "views": "micro"
+  }
+ },
+ "low_views": {
+  "flags": [],
+  "lane": "reject",
+  "median_views": 766,
+  "reason": "low_views:766"
+ },
+ "macro_no_manager": {
+  "bucket": "core",
+  "email": "me@nomanager.example",
+  "email_type": "business",
+  "flags": [
+   "macro tier: creators this size almost always work through a manager, and no management contact was found. Look for one (link page, about page, agency) before outreach"
+  ],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 90166,
+  "reason": "passed all gates",
+  "score": 75,
+  "score_why": [
+   "+20 views: long-form median 90166",
+   "+5 bonus: long-form median above the 10000 target",
+   "+15 relevance: core",
+   "+15 contact: email found",
+   "+10 audience: not deep-checked, 400 comments on a typical video",
+   "+10 geography: market",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 50000,
+   "followers": "macro",
+   "note": null,
+   "priced": "macro",
+   "views": "macro"
+  }
+ },
+ "macro_with_manager": {
+  "bucket": "core",
+  "email": "bigplants@talent-agency.example",
+  "email_type": "management",
+  "flags": [],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 90166,
+  "reason": "passed all gates",
+  "score": 75,
+  "score_why": [
+   "+20 views: long-form median 90166",
+   "+5 bonus: long-form median above the 10000 target",
+   "+15 relevance: core",
+   "+15 contact: email found",
+   "+10 audience: not deep-checked, 400 comments on a typical video",
+   "+10 geography: market",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 50000,
+   "followers": "macro",
+   "note": null,
+   "priced": "macro",
+   "views": "macro"
+  }
+ },
+ "micro_priced_nano": {
+  "bucket": "core",
+  "email": "jo@nanoviews.example",
+  "email_type": "business",
+  "flags": [
+   "micro by followers (45,000), views at nano level (median 2,266, micro floor 3,000): price as nano"
+  ],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 2266,
+  "reason": "passed all gates",
+  "score": 70,
+  "score_why": [
+   "+20 views: long-form median 2266",
+   "+15 relevance: core",
+   "+15 contact: email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+10 geography: market",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 3000,
+   "followers": "micro",
+   "note": "micro by followers (45,000), views at nano level (median 2,266, micro floor 3,000): price as nano",
+   "priced": "nano",
+   "views": "nano"
+  }
+ },
+ "mid_priced_micro": {
+  "bucket": "core",
+  "email": "mid@midviews.example",
+  "email_type": "business",
+  "flags": [
+   "mid by followers (150,000), views at micro level (median 8,166, mid floor 20,000): price as micro"
+  ],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 8166,
+  "reason": "passed all gates",
+  "score": 70,
+  "score_why": [
+   "+20 views: long-form median 8166",
+   "+15 relevance: core",
+   "+15 contact: email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+10 geography: market",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 20000,
+   "followers": "mid",
+   "note": "mid by followers (150,000), views at micro level (median 8,166, mid floor 20,000): price as micro",
+   "priced": "micro",
+   "views": "micro"
+  }
+ },
+ "no_email": {
+  "bucket": "core",
+  "flags": [],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 5166,
+  "reason": "passed all gates",
+  "score": 55,
+  "score_why": [
+   "+20 views: long-form median 5166",
+   "+15 relevance: core",
+   "+0 contact: no email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+10 geography: market",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 3000,
+   "followers": "micro",
+   "note": null,
+   "priced": "micro",
+   "views": "micro"
+  }
+ },
+ "off_topic": {
+  "bucket": "core",
+  "flags": [],
+  "lane": "reject",
+  "median_views": 5166,
+  "reason": "off_domain:0.00 of the last 14 long-form titles on the domain"
+ },
+ "own_brand_partner": {
+  "bucket": "core",
+  "flags": [],
+  "geo": "market",
+  "lane": "skip_existing_partner",
+  "median_views": 5166,
+  "reason": "sponsored video for Leafly Pots"
+ },
+ "plain_micro": {
+  "bucket": "core",
+  "email": "hello@plaincorner.example",
+  "email_type": "business",
+  "flags": [],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 5166,
+  "reason": "passed all gates",
+  "score": 70,
+  "score_why": [
+   "+20 views: long-form median 5166",
+   "+15 relevance: core",
+   "+15 contact: email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+10 geography: market",
+   "+0 brand proof: no brand history seen"
+  ],
+  "tier": {
+   "floor": 3000,
+   "followers": "micro",
+   "note": null,
+   "priced": "micro",
+   "views": "micro"
+  }
+ },
+ "sponsored_pattern": {
+  "bucket": "core",
+  "email": "sam@sponsored.example",
+  "email_type": "business",
+  "flags": [
+   "sponsored posts get 28% of the views of organic ones (4 seen): normal when they are not boosted; a clear pattern, see the price note"
+  ],
+  "geo": "market",
+  "lane": "review",
+  "median_views": 5037,
+  "price_note": "anchor the rate to the sponsored median (1,500 views, against 5,314 organic, over 4 sponsored posts) rather than the organic one",
+  "reason": "passed all gates",
+  "score": 78,
+  "score_why": [
+   "+20 views: long-form median 5037",
+   "+15 relevance: core",
+   "+15 contact: email found",
+   "+10 audience: not deep-checked, 40 comments on a typical video",
+   "+10 geography: market",
+   "+8 brand proof: runs 1 referral, affiliate or code link(s), including Soilbox: used to commission deals, likely open to something complementary"
+  ],
+  "tier": {
+   "floor": 3000,
+   "followers": "micro",
+   "note": null,
+   "priced": "micro",
+   "views": "micro"
+  }
+ }
+}

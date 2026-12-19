@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.0 - 2026-12-19
+
+The engine now runs like the one Fluencrs uses for its own clients. The onboarding is unchanged:
+drop your website, the keyless quick start, the free API key, rehearsal mode and calibration work as
+before, and your `config/<slug>.yml` keeps working.
+
+- **New home:** the repository moved to [Fluencrs/youtube-sourcing](https://github.com/Fluencrs/youtube-sourcing).
+  The old address redirects.
+- **Search memory:** every run remembers what each search found. The best searches are read a page
+  deeper, new ones are always tried, worn-out ones rest for 30 days, and the run report shows the yield
+  of every search. Stored as local files under `~/creator-sourcing/search/`.
+- **Vetting rules about the person:** account vetoes, regulated advisers (flag, reject or allow),
+  journalists, brand-safety presets, an expat flag, keyword-bait comments. Referral and affiliate links
+  now count as a positive signal; only a link page with 8 or more deals reads as saturated.
+- **One person is one creator:** a creator found under two accounts is reported once, with every
+  verified handle.
+- **Size and price tiers, usage rights and the first email** come from the Trusted defaults
+  (`motions/trusted.yml`); anything in your config wins. `doctor.py --explain <slug>` shows every value
+  and where it came from.
+- **City and country** on every contact row, and caption detection for Danish, Norwegian, Finnish and
+  stronger Dutch.
+- **Check one creator:** `check_creator.py --brand <slug> <@handle or link>` gives a fit verdict on one
+  channel in about a minute, read only.
+- **Steadier runs:** every answer from a provider is read to a size cap, so a slow server can't hang a
+  run, and a run with no new creator after the free gates stops before the paid comment check.
+- **More tests**, including a replay check that runs the gates on a recorded made-up run in CI.
+
 ## 0.1.1 - 2026-10-18
 
 - **Repository setup to match our other public repositories:** security policy, contributing

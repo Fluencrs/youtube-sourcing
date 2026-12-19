@@ -38,16 +38,16 @@ You need:
 
 ### 2. Get the code (3 minutes)
 
-**Easiest: download it.** Open <https://github.com/hakon-junge/youtube-creator-sourcing>, click
+**Easiest: download it.** Open <https://github.com/Fluencrs/youtube-sourcing>, click
 the green **Code** button, then
 **Download ZIP**. Unzip it (double-click on a Mac) and move the folder somewhere you'll find it,
-for example your Documents folder. The folder may be called `youtube-creator-sourcing-main`; that's
+for example your Documents folder. The folder may be called `youtube-sourcing-main`; that's
 fine.
 
 **Or clone it** with git. This makes updates a single command later:
 
 ```bash
-git clone https://github.com/hakon-junge/youtube-creator-sourcing.git
+git clone https://github.com/Fluencrs/youtube-sourcing.git
 ```
 
 Then open a terminal in the folder (or let Claude do this in step 3) and run:
@@ -63,7 +63,7 @@ ends with `setup done`.
 
 ### 3. Hand it to Claude
 
-Open the `youtube-creator-sourcing` folder in Claude Code (desktop app: **Open folder**; terminal:
+Open the `youtube-sourcing` folder in Claude Code (desktop app: **Open folder**; terminal:
 `cd` into it and run `claude`) and paste:
 
 ```
@@ -100,7 +100,7 @@ best channels, and then vets every creator that passed and writes a note and a f
 each. **Nothing is ever sent.** You get a summary in the chat and these files:
 
 ```
-crm/<brand>/contacts.csv        one row per creator: channel link, subscribers, verdict, email and where it was found
+crm/<brand>/contacts.csv        one row per creator: channel link, subscribers, verdict, email and where it was found, city and country
 crm/<brand>/notes/<handle>.md   the vetting note and the draft first message
 out/<brand>/<date>/digest.md    what the run did, spent and rejected
 ```

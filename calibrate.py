@@ -15,6 +15,8 @@ import os
 import re
 from datetime import date
 
+from engine import settings
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 EMAIL_RX = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 REASONS = {
@@ -79,11 +81,13 @@ def sample_rejections(rejects, n):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--brand", required=True)
+    ap.add_argument("--motion", default=settings.DEFAULT_MOTION, help="trusted (default), or another motion in motions/")
+    ap.add_argument("--owner", default=os.environ.get("RUN_OWNER", ""), help="who runs it; recorded on every result")
     ap.add_argument("--date", default=str(date.today()))
     ap.add_argument("--rejections", type=int, default=10)
     ap.add_argument("--company")
     a = ap.parse_args()
-    d = os.path.join(ROOT, "out", a.brand, a.date)
+    d = os.path.join(ROOT, "out", settings.run_key(a.brand, a.motion), a.date)
     res = json.load(open(os.path.join(d, "results.json")))["results"]
     s5p = os.path.join(d, "stage5.json")
     s5 = {c["handle"]: c for c in json.load(open(s5p))["creators"]} if os.path.exists(s5p) else {}
@@ -110,7 +114,7 @@ def main():
     if os.path.exists(os.path.join(ROOT, "brand", a.brand, "REHEARSAL")):
         company += " (rehearsal: made-up inputs)"
     page = tpl.replace("__COMPANY__", company).replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
-    dest = os.path.join(ROOT, "calibration", "%s-%s.html" % (a.brand, a.date))
+    dest = os.path.join(ROOT, "calibration", "%s-%s.html" % (settings.run_key(a.brand, a.motion).replace("/", "-"), a.date))
     open(dest, "w").write(page)
     print("calibration page: %s | %d vetted + %d of %d rejections shown | emails in page: %d" % (
         dest, len(kept), len(shown), len(rejects), len(EMAIL_RX.findall(json.dumps(data)))))

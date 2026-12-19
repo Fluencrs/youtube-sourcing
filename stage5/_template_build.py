@@ -10,7 +10,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from engine import stage5  # noqa: E402
+from engine import crm_push, filters, stage5  # noqa: E402
 
 BRAND, RUN_DATE = "TODO_slug", "TODO_YYYY-MM-DD"
 
@@ -50,3 +50,5 @@ C = [
 if __name__ == "__main__":
     d, missing, skipped = stage5.write_all(BRAND, RUN_DATE, L, PAIN, C)
     print("notes ->", d, "| handoff creators without a verdict:", missing, "| no longer in the handoff:", skipped)
+    # into the CRM once, when the client file sets crm.push.enabled and crm.push.auto (engine/crm_push.py); never sends
+    crm_push.auto(stage5.ROOT, BRAND, RUN_DATE, stage5.brand_cfg(BRAND), filters.PLATFORM)

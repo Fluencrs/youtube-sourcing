@@ -1,0 +1,95 @@
+# Motion: trusted creators. Creators post from their own channels; their audience is the asset.
+# The numbers that define what a good creator is for this motion, per platform. They sit under
+# config/<slug>.yml in the settings stack (engine/settings.py): the brand's own value wins.
+# Size tiers (phase 3.1): followers decide the tier, median organic views decide the price tier, never
+# above the follower tier (micro followers with 1,000-2,999 views are priced as nano). The size band is
+# the span of the chosen `tiers` unless a client sets `band` itself. Views are never capped.
+# Usage rights (phase 3.3): always part of a Trusted deal, raised in the negotiation, never in the first
+# email. The vetting note says how to handle them per size tier. A client can add a first-email sentence
+# with usage_rights.line.<platform>, change the wording, or set usage_rights: {off: true}.
+# Sponsored posts below the organic median (phase 3.4): normal for Trusted, no score penalty; on a clear
+# pattern (price_anchor) the vetting note anchors the rate to the sponsored median.
+# Contacts (phase 3.5): from management_first_from (macro) and up, an accepted management address is the
+# contact; without one the creator is flagged to find the manager first.
+motion: trusted
+common:
+  tier_table:
+    nano:
+      min_followers: 500
+      max_followers: 10000
+      floor: 1000
+    micro:
+      min_followers: 10000
+      max_followers: 100000
+      floor: 3000
+    mid:
+      min_followers: 100000
+      max_followers: 250000
+      floor: 20000
+    macro:
+      min_followers: 250000
+      max_followers: 1000000
+      floor: 50000
+    mega:
+      min_followers: 1000000
+      max_followers: 1000000000
+      floor: 200000
+  usage_rights:
+    by_tier:
+      nano: ask for them as standard, inside the fee (per 30 days to start)
+      micro: ask for them as standard, inside the fee (per 30 days to start)
+      mid: price them as their own line, per 30 days, so the base fee stays comparable
+      macro: negotiate them separately, usually with the manager; agree the window per 30 days before the brief
+      mega: negotiate them separately, usually with the manager; agree the window per 30 days before the brief
+  sponsored_underperform: price_note
+  price_anchor:
+    min_paid: 3
+    max_ratio: 0.6
+  management_first_from: macro
+platforms:
+  tiktok:
+    dormancy_days: 45
+    min_median_views: 1000
+    target_views:
+    - 1000
+    - 10000
+    max_promo_share: 0.7
+    saturated_deals: 8
+    tiers:
+    - nano
+    - micro
+    usage_rights:
+      name:
+        tiktok: Spark Ads code
+  instagram:
+    dormancy_days: 45
+    min_median_views: 1000
+    target_views:
+    - 1000
+    - 10000
+    max_promo_share: 0.7
+    saturated_deals: 8
+    highlights_bonus_from: 5
+    min_median_likes: 20
+    ad_proof_days: 30
+    tiers:
+    - nano
+    - micro
+    usage_rights:
+      name:
+        instagram: partnership ad rights
+  youtube:
+    dormancy_days: 90
+    min_median_views: 1000
+    target_views:
+    - 1000
+    - 10000
+    saturated_deals: 8
+    heavy_link_page: 12
+    tiers:
+    - nano
+    - micro
+    - mid
+    usage_rights:
+      name:
+        youtube: ad rights on the integration

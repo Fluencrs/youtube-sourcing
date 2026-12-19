@@ -155,6 +155,12 @@ The point of the engine is that it follows how you run influencer marketing this
 quarter, instead of the month it was set up.
 
 - **It remembers every channel.** A new run spends only on channels it hasn't seen.
+- **It remembers every search.** The search memory scores each search on the new creators it found
+  and the creators who passed, with recent runs counting most. About 60% of a run's searches continue
+  the best ones on their next page, 30% try searches never run, and 10% give a paused or low scorer
+  another go. A search whose last two pages brought fewer than 1 in 10 new creators rests for 30 days. The
+  run report shows what each search found and warns when a run passes fewer than 15 new creators.
+  The memory is a few local files (`~/creator-sourcing/search/`), with no personal data in it.
 - **Lateral searches follow your latest results.** Only the last 180 days of performance count, a
   new list or export replaces the old one and Claude rewrites the angles, videos and creators
   rotate, and the run report asks for a fresh export after 60 days. Feed it monthly.

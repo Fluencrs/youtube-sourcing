@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/hakon-junge/youtube-creator-sourcing/discussions
+    url: https://github.com/Fluencrs/youtube-sourcing/discussions
     about: Ask a question or share an idea in Discussions.
   - name: Security problem
-    url: https://github.com/hakon-junge/youtube-creator-sourcing/security/advisories/new
+    url: https://github.com/Fluencrs/youtube-sourcing/security/advisories/new
     about: Report privately - never in a public issue.

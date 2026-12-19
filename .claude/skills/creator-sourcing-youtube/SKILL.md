@@ -127,6 +127,10 @@ From the website and public sources only (plus `brand/<slug>/brief.md` when Leve
      the words and places they use) and the creator's own signals, and each note shows how sure it
      is. City targets are read from place mentions only, so they come as a signal, not a percentage.
      Leave `action: flag` until a calibrated run; `reject` drops only clear misses.
+   - "Should regulated advisers, brokers and agents be considered?" Sets `advisers`: flag
+     (default), reject or allow. A business behind one is always rejected.
+   - "Any topics a creator must never be linked to?" Pick the `brand_safety` presets (general,
+     finance) and add words in `brand_safety_rx`.
 5. Write their answers into the config. Do not start a run while any TODO remains.
 
 Close the step with the next upgrade in one line, for example: "Ready to run. If you have brand
@@ -282,7 +286,15 @@ and every gate), `phase2.py` (comment check, commenter accounts, transcripts) an
 (handoff). Run it in the background and report when it finishes.
 
 Report the digest (`out/<slug>/<date>/digest.md`): found, rejected by reason, passed, email
-coverage, seeds used, credits used. Then go straight to the vetting pass without waiting.
+coverage, seeds used, credits used, and the search ledger (what each search found; it warns when a
+run passes fewer than 15 new creators). The search memory decides the next run's searches from it:
+the good ones are read a page deeper, new ones are always tried, worn-out ones rest for 30 days.
+When no new creator passes the free gates the run stops before the comment check. Then go straight
+to the vetting pass without waiting.
+
+**One creator on demand:** when the operator names a single channel ("is @someone a fit?"), run
+`.venv/bin/python check_creator.py --brand <slug> <@handle or link>` instead of a full run. It is
+read only and answers in about a minute: `references/one-creator.md`.
 
 If the quota budget for the run is reached the engine switches to keyless reads and finishes;
 the digest says so. Never raise the quota caps without the operator.
@@ -318,9 +330,14 @@ Doctrine for the vetting pass:
   engaged few percent of viewers, so say "estimate" every time you quote the number.
 - **Comments decide quality.** Few or generic comments downgrade a creator even when views are
   fine. A thin sample is a reason for caution, never for a high score.
-- **Promotional posts that underperform** (the note shows promo against organic views) mean the
-  audience tunes out paid content. Not a reject: it may still work as boosted content. Flag it.
-- **A link page full of codes** means many deals: a saturated audience and likely high rates.
+- **Sponsored posts below the organic median** are normal, often because nobody boosted them. Not
+  a warning; on a clear pattern the note carries a price note.
+- **Referral and affiliate links are a positive signal**: the creator already earns commission from
+  brands they like, on the link page or as a standing line in most video descriptions. Indirect
+  competitors among them mean they are likely open to something complementary. Only a link page
+  packed with deals (8 or more) reads as saturated, with high rates.
+- **One person is one creator.** A creator the engine already knows under another account is
+  reported once, with all their verified handles, never as new.
 - **Sponsorship history is the richest signal here.** The note lists how many of the last 50
   videos are sponsored and names the sponsors. Read those names: a sponsor that should be on the
   competitor list is the most valuable thing a run can teach you. Four or more sponsored videos
@@ -351,13 +368,15 @@ Drafts:
   relevant one. Never a competitor-sponsored post.
 - Write observations only from what was actually read (captions, transcripts, comments). Say in
   the run report that entry posts need a watch before sending.
-- Email when an accepted address exists. Without one, write the short version for the channel's
-  contact form or another platform the creator lists. Never guess an address.
+- Every drafted creator gets the email draft. Without an accepted address it is marked "no email
+  found, needs sourcing"; YouTube has no DMs, so the channel's contact form or another platform the
+  creator lists is the last resort. Never guess an address. From macro tier up the contact is the
+  creator's management.
 - Link the posts a reviewer will want to open (the note lists them), including a high-view paid
   post when there is one.
 
 Run the builder: `.venv/bin/python stage5/<slug>/build_<date>.py`. Notes land in
-`crm/<slug>/notes/`, the contact sheet in `crm/<slug>/contacts.csv`.
+`crm/<slug>/notes/`, the contact sheet in `crm/<slug>/contacts.csv` (with `city` and `country` as fields: a city only when the about text names it or two titles do; else the channel country).
 
 ## Step 6 - First-run calibration (20 minutes of the operator's time) - MANDATORY ON A FIRST RUN
 

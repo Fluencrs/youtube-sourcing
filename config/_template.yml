@@ -29,6 +29,9 @@ geo:
   # the built-in UK and Ireland vocabulary.
   home_markers_rx: TODO
   out_markers_rx: TODO
+  # City-focused brand: true rejects a creator who names no home place (home_markers_rx) in the name, bio,
+  # posts or the post that found them. Use with home markers that list the target cities and neighbourhoods.
+  require_place: false
   # Audience geography: an estimate per creator from commenter countries, comment times, words and
   # places in comments, and the creator's own signals (engine/audience_geo.py). Free; best with an API key.
   audience_target:
@@ -55,6 +58,13 @@ min_domain_share: 0.2     # below this share of long-form titles on the domain: 
 flag_domain_share: 0.6    # below this share of the last 10 titles: flag as a side theme and rank lower
 heavy_link_page: 12       # links on the creator's link page from which promotion counts as heavy
 hold_auto: true           # keep on until the scoring has been calibrated over several runs
+saturated_deals: 8        # code, referral and affiliate links on the link page from which it counts as saturated
+advisers: flag            # regulated advisers, brokers and agents: flag (default) | reject | allow. A business behind one is always rejected
+brand_safety: [general]   # veto-word presets: general, finance. Add your own with brand_safety_rx
+# brand_safety_rx: word one|word two
+max_linked: 20            # new channels a run looks up that creators linked to from TikTok or Instagram (free)
+# identity_store: /path/to/identities.db   # where the one-person-one-creator store lives
+#                                          # (or set CREATOR_IDENTITY_STORE); default state/identities.db
 
 search_backend: keyless   # keyless = free search, quota goes to channels and comments | api = 100 units a search
 max_searches: 40
@@ -92,6 +102,24 @@ lanes:
   keyword:                # 15-30 searches for the MOMENTS the product matters, as a viewer would type them, with the market in them
   - TODO
   competitor_collab: true # one search per brand and competitor: "<name> <collab_suffix>"
+
+# Search memory (docs/HOW-IT-WORKS.md): every run remembers what each search found,
+# reads the good ones deeper and always tries new ones. Optional numbers: search: {explore: 0.3, ...}.
+# search_axes keeps the supply of new searches: these lists combine through a template per lane into hundreds
+# of searches, rotated place by place. Every phrase must name a place or the city. For a country brand, list
+# its cities as places and gate on the country (geo.require_place: true with country-wide home_markers_rx);
+# Stage 5 flags whether a creator names the home city. Leave it out and the run uses the lanes above only.
+# search_axes:
+#   city: TODO
+#   places: [TODO]                # neighbourhoods for a city brand, cities for a country brand
+#   moments:
+#     en: [new to, moved to, weekend in]
+#   formats: [day in my life, vlog]
+#   audiences: [student in]
+#   calendar: {12: [christmas in]}  # moments that join only in their month
+#   templates:                    # per lane; '{place}', '{moment}', '{format}', '{audience}'
+#     keyword: ['{format} {place}', '{moment} {place} vlog']
+#   recent: {lanes: [keyword]}   # searches already read come back as their newest-uploads version
 
 core_rx: TODO             # the vocabulary of creators who TEACH or SHOW the buyer something (all languages)
 domain_rx: TODO           # the DOMAIN signal core_rx requires (for a houseplant brand: plant, houseplant, monstera, repot)
