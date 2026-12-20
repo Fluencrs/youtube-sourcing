@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "youtube-sourcing",
+  "description": "The YouTube Creator Sourcing Agent by Fluencrs: finds and vets YouTube creators who fit your brand and drafts a first message for each. Never sends anything.",
+  "owner": {
+    "name": "Fluencrs",
+    "url": "https://www.fluencrs.com"
+  },
+  "plugins": [
+    {
+      "name": "youtube-creator-sourcing",
+      "description": "Drop your website, get a vetted shortlist of YouTube creators with a first message drafted for each. Runs locally; never sends anything.",
+      "source": "./",
+      "category": "marketing",
+      "homepage": "https://www.fluencrs.com/youtube-creator-sourcing"
+    }
+  ]
+}
