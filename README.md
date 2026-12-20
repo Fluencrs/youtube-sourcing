@@ -1,9 +1,11 @@
-# YouTube Creator Sourcing
+# YouTube Creator Sourcing Agent
 
 **Drop your website. Get a vetted shortlist of YouTube creators, with a first message drafted for each.**
 Claude researches your brand, finds creators in your niche and market, checks their views, their
 comments and who they already work with, and leaves a vetting note and a ready-to-edit first
 message per creator. **It never sends anything.** You review, edit and send.
+
+**New to Claude Code?** Follow the [7-step setup guide with pictures](https://www.fluencrs.com/youtube-creator-sourcing#setup): no coding, about an hour, most of it waiting.
 
 Built for people who run creator partnerships: brand-side managers, founders doing influencer
 marketing themselves, and agencies sourcing for a client.
