@@ -93,6 +93,18 @@ Then, in that folder:
 bash setup.sh
 ```
 
+**Or install it as a Claude Code plugin.** In Claude Code, type:
+
+```
+/plugin install youtube-creator-sourcing --marketplace Fluencrs/youtube-sourcing
+```
+
+(On Claude Code older than 2.1.275: `/plugin marketplace add Fluencrs/youtube-sourcing`, then
+`/plugin install youtube-creator-sourcing@youtube-sourcing`.) Then say *Find YouTube creators for my
+brand*: the plugin copies the agent into a `youtube-sourcing` folder in your home folder, runs the
+setup and tells you how to open it. The agent always runs from its own folder, because that is where
+your settings, results and calibration live.
+
 ### Hand it to Claude
 
 Open the folder in Claude Code and paste:

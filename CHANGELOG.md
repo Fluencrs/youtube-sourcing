@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 - 2026-12-20
+
+- **Install as a Claude Code plugin:** `/plugin install youtube-creator-sourcing --marketplace Fluencrs/youtube-sourcing`.
+  The plugin's `get-started` skill copies the agent into `~/youtube-sourcing`, runs the setup and
+  tells you how to open the folder. Downloading or cloning works as before.
+- README: the product name, YouTube Creator Sourcing Agent, and a link to the setup guide with pictures.
+
 ## 0.2.0 - 2026-12-19
 
 The engine now runs like the one Fluencrs uses for its own clients. The onboarding is unchanged:

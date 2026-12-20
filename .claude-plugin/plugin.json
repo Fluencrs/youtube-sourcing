@@ -1,0 +1,13 @@
+{
+  "name": "youtube-creator-sourcing",
+  "version": "0.2.1",
+  "description": "YouTube Creator Sourcing Agent: drop your website, get a vetted shortlist of YouTube creators who fit your brand, with a first message drafted for each. Runs locally; never sends anything.",
+  "author": {
+    "name": "Fluencrs (Hakon Junge and Yuliia Maryniak)",
+    "url": "https://www.fluencrs.com"
+  },
+  "homepage": "https://www.fluencrs.com/youtube-creator-sourcing",
+  "repository": "https://github.com/Fluencrs/youtube-sourcing",
+  "license": "MIT",
+  "keywords": ["youtube", "influencer-marketing", "creator-sourcing", "creator-discovery", "influencer-discovery", "outreach", "creator-partnerships"]
+}
